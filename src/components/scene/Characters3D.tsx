@@ -1,10 +1,10 @@
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { Act2Phase, ChapterId } from '@/types/game';
+import type { Act2Phase, ChapterId, Vec3Tuple } from '@/types/game';
 
 interface ShayanAvatarProps {
-  positionRef: React.MutableRefObject<THREE.Vector3>;
+  positionRef: React.MutableRefObject<Vec3Tuple>;
   rotationYRef: React.MutableRefObject<number>;
   speedRef: React.MutableRefObject<number>;
   chapter: ChapterId;

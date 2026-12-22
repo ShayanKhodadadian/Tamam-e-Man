@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { Float, Html } from '@react-three/drei';
 import * as THREE from 'three';
-import type { Act2Phase, ChapterId, InteractableTarget, MusicChoiceId, ShopId } from '@/types/game';
+import type { Act2Phase, ChapterId, InteractableTarget, MusicChoiceId, ShopId, Vec3Tuple } from '@/types/game';
 
 interface SpringParkWorldProps {
   chapter: ChapterId;
@@ -10,25 +10,27 @@ interface SpringParkWorldProps {
   selectedMusic: MusicChoiceId | null;
   visitedShops: ShopId[];
   interactables: InteractableTarget[];
-  clickMarker: THREE.Vector3 | null;
-  onGroundClick: (point: THREE.Vector3) => void;
+  clickMarker: Vec3Tuple | null;
+  onGroundClick: (point: Vec3Tuple) => void;
   onSelectInteractable: (target: InteractableTarget) => void;
   reducedMotion: boolean;
 }
 
-/** Handcrafted stylized 3D Spring Cherry Blossom Tree */
+/** Handcrafted stylized low-poly 3D Spring Cherry Blossom Tree */
 function BlossomTree({
   position,
   scale = 1,
   rotationY = 0,
   canopyTint = '#f5a9c0',
   isRainy = false,
+  castShadows = true,
 }: {
   position: [number, number, number];
   scale?: number;
   rotationY?: number;
   canopyTint?: string;
   isRainy?: boolean;
+  castShadows?: boolean;
 }) {
   const crownRef = useRef<THREE.Group>(null);
   const seed = position[0] * 0.7 + position[2] * 0.3;
@@ -45,39 +47,39 @@ function BlossomTree({
 
   return (
     <group position={position} rotation={[0, rotationY, 0]} scale={scale}>
-      <mesh position={[0, 1.5, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.16, 0.3, 3.0, 8]} />
+      <mesh position={[0, 1.5, 0]} castShadow={castShadows} receiveShadow>
+        <cylinderGeometry args={[0.16, 0.3, 3.0, 7]} />
         <meshStandardMaterial color="#4f372d" roughness={0.92} />
       </mesh>
-      <mesh position={[-0.45, 2.9, 0.12]} rotation={[0.12, 0, 0.55]} castShadow>
-        <cylinderGeometry args={[0.08, 0.14, 1.4, 7]} />
+      <mesh position={[-0.45, 2.9, 0.12]} rotation={[0.12, 0, 0.55]} castShadow={castShadows}>
+        <cylinderGeometry args={[0.08, 0.14, 1.4, 6]} />
         <meshStandardMaterial color="#573d32" roughness={0.92} />
       </mesh>
-      <mesh position={[0.48, 2.85, -0.1]} rotation={[-0.1, 0, -0.52]} castShadow>
-        <cylinderGeometry args={[0.08, 0.14, 1.35, 7]} />
+      <mesh position={[0.48, 2.85, -0.1]} rotation={[-0.1, 0, -0.52]} castShadow={castShadows}>
+        <cylinderGeometry args={[0.08, 0.14, 1.35, 6]} />
         <meshStandardMaterial color="#573d32" roughness={0.92} />
       </mesh>
 
       <group ref={crownRef} position={[0, 3.65, 0]}>
-        <mesh position={[0, 0.35, 0]} castShadow receiveShadow>
-          <dodecahedronGeometry args={[1.45, 1]} />
-          <meshStandardMaterial color={foliageColor} roughness={0.78} />
+        <mesh position={[0, 0.35, 0]} castShadow={castShadows}>
+          <dodecahedronGeometry args={[1.45, 0]} />
+          <meshStandardMaterial color={foliageColor} roughness={0.78} flatShading />
         </mesh>
-        <mesh position={[-1.05, -0.1, 0.45]} castShadow>
-          <dodecahedronGeometry args={[1.05, 1]} />
-          <meshStandardMaterial color={accentFoliage} roughness={0.76} />
+        <mesh position={[-1.05, -0.1, 0.45]} castShadow={castShadows}>
+          <dodecahedronGeometry args={[1.05, 0]} />
+          <meshStandardMaterial color={accentFoliage} roughness={0.76} flatShading />
         </mesh>
-        <mesh position={[1.1, 0.0, -0.35]} castShadow>
-          <dodecahedronGeometry args={[1.1, 1]} />
-          <meshStandardMaterial color={foliageColor} roughness={0.78} />
+        <mesh position={[1.1, 0.0, -0.35]} castShadow={castShadows}>
+          <dodecahedronGeometry args={[1.1, 0]} />
+          <meshStandardMaterial color={foliageColor} roughness={0.78} flatShading />
         </mesh>
-        <mesh position={[0.15, 0.95, 0.35]} castShadow>
-          <dodecahedronGeometry args={[0.92, 1]} />
-          <meshStandardMaterial color={accentFoliage} roughness={0.74} />
+        <mesh position={[0.15, 0.95, 0.35]}>
+          <dodecahedronGeometry args={[0.92, 0]} />
+          <meshStandardMaterial color={accentFoliage} roughness={0.74} flatShading />
         </mesh>
-        <mesh position={[-0.35, -0.15, -0.95]} castShadow>
-          <dodecahedronGeometry args={[0.95, 1]} />
-          <meshStandardMaterial color={foliageColor} roughness={0.78} />
+        <mesh position={[-0.35, -0.15, -0.95]}>
+          <dodecahedronGeometry args={[0.95, 0]} />
+          <meshStandardMaterial color={foliageColor} roughness={0.78} flatShading />
         </mesh>
       </group>
     </group>
@@ -470,7 +472,7 @@ export function SpringParkWorld({
       if (moved > 10) return; // Was a camera drag, not a walk tap
     }
     e.stopPropagation();
-    onGroundClick(e.point.clone());
+    onGroundClick({ x: e.point.x, y: 0, z: e.point.z });
   };
 
   const grassColor = isRainy
@@ -596,7 +598,7 @@ export function SpringParkWorld({
         </group>
       ))}
 
-      {/* Outer Park Trees */}
+      {/* Outer Park Trees (no shadow casting for high mobile FPS) */}
       {backgroundTrees.map(([x, y, z, s, c], idx) => (
         <BlossomTree
           key={`${x}-${z}`}
@@ -605,6 +607,7 @@ export function SpringParkWorld({
           rotationY={idx * 0.9}
           canopyTint={c}
           isRainy={isRainy}
+          castShadows={false}
         />
       ))}
 

@@ -458,6 +458,7 @@ export function AtmosphereController({
   });
 
   const paletteNow = getTargetPalette(chapter, act1Mood, act2Phase, selectedMusic);
+  const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
 
   return (
     <>
@@ -469,7 +470,7 @@ export function AtmosphereController({
         position={[14, 26, -24]}
         intensity={1.1}
         castShadow
-        shadow-mapSize={[1024, 1024]}
+        shadow-mapSize={isMobile ? [512, 512] : [1024, 1024]}
         shadow-camera-left={-28}
         shadow-camera-right={28}
         shadow-camera-top={36}
@@ -526,7 +527,15 @@ export function AtmosphereController({
       </mesh>
 
       {paletteNow.starOpacity > 0.05 && (
-        <Stars radius={78} depth={34} count={2000} factor={3.2} saturation={0.3} fade speed={0.4} />
+        <Stars
+          radius={78}
+          depth={34}
+          count={isMobile ? 650 : 1200}
+          factor={3.2}
+          saturation={0.3}
+          fade
+          speed={0.35}
+        />
       )}
     </>
   );

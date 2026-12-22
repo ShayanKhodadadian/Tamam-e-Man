@@ -1,8 +1,9 @@
-name: Deploy to GitHub Pages
+name: Deploy to GitHub Pages (Manual Actions Mode)
 
+# Note: The repository root already contains the built static output for GitHub Pages
+# (`Deploy from a branch -> main / root`). Run this workflow manually only if you switch
+# Settings -> Pages -> Source to "GitHub Actions".
 on:
-  push:
-    branches: ['main']
   workflow_dispatch:
 
 permissions:
@@ -32,11 +33,6 @@ jobs:
 
       - name: Build static bundle
         run: npm run build
-
-      - name: Add 404 SPA fallback & .nojekyll for GitHub Pages
-        run: |
-          cp dist/index.html dist/404.html
-          touch dist/.nojekyll
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

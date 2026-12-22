@@ -10,9 +10,10 @@ interface FloatingParticlesProps {
   reducedMotion: boolean;
 }
 
-const PETAL_COUNT = 240;
-const FIREFLY_COUNT = 110;
-const RAIN_COUNT = 380;
+const IS_MOBILE_DEVICE = typeof window !== 'undefined' && window.innerWidth < 768;
+const PETAL_COUNT = IS_MOBILE_DEVICE ? 110 : 200;
+const FIREFLY_COUNT = IS_MOBILE_DEVICE ? 60 : 100;
+const RAIN_COUNT = IS_MOBILE_DEVICE ? 170 : 300;
 
 export function FloatingParticles({
   chapter,

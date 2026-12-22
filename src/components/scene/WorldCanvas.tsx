@@ -1,7 +1,7 @@
 import { Component, type ReactNode } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { Act2Phase, ChapterId, InteractableTarget, MusicChoiceId, ShopId } from '@/types/game';
+import type { Act2Phase, ChapterId, InteractableTarget, MusicChoiceId, ShopId, Vec3Tuple } from '@/types/game';
 import { AtmosphereController } from './AtmosphereController';
 import { SpringParkWorld } from './SpringParkWorld';
 import { FloatingParticles } from './FloatingParticles';
@@ -18,14 +18,14 @@ interface WorldCanvasProps {
   sparkBurstCount: number;
   visitedShops: ShopId[];
   interactables: InteractableTarget[];
-  playerPosRef: React.MutableRefObject<THREE.Vector3>;
+  playerPosRef: React.MutableRefObject<Vec3Tuple>;
   playerRotYRef: React.MutableRefObject<number>;
   playerSpeedRef: React.MutableRefObject<number>;
   cameraYawRef: React.MutableRefObject<number>;
   joystickRef: React.MutableRefObject<{ x: number; y: number; sprint: boolean }>;
-  clickWaypoints: THREE.Vector3[];
+  clickWaypoints: Vec3Tuple[];
   pendingInteractId: string | null;
-  onGroundClick: (point: THREE.Vector3) => void;
+  onGroundClick: (point: Vec3Tuple) => void;
   onShiftWaypoint: () => void;
   onClearWaypoints: () => void;
   onSelectInteractable: (target: InteractableTarget) => void;
@@ -189,3 +189,5 @@ export function WorldCanvas({
     </div>
   );
 }
+
+export default WorldCanvas;

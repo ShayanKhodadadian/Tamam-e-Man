@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { Act2Phase, ChapterId } from '@/types/game';
+import type { Act2Phase, ChapterId, Vec3Tuple } from '@/types/game';
 
 interface CameraRigProps {
   chapter: ChapterId;
   act2Phase: Act2Phase;
-  playerPosRef: React.MutableRefObject<THREE.Vector3>;
+  playerPosRef: React.MutableRefObject<Vec3Tuple>;
   cameraYawRef: React.MutableRefObject<number>;
   reducedMotion: boolean;
 }

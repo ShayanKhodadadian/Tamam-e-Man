@@ -1,19 +1,19 @@
 import { useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { Act2Phase, ChapterId, InteractableTarget } from '@/types/game';
+import type { Act2Phase, ChapterId, InteractableTarget, Vec3Tuple } from '@/types/game';
 import { clamp } from '@/lib/utils';
 import { audioEngine } from '@/lib/audioEngine';
 
 interface ParkPlayerControllerProps {
   chapter: ChapterId;
   act2Phase: Act2Phase;
-  playerPosRef: React.MutableRefObject<THREE.Vector3>;
+  playerPosRef: React.MutableRefObject<Vec3Tuple>;
   playerRotYRef: React.MutableRefObject<number>;
   playerSpeedRef: React.MutableRefObject<number>;
   cameraYawRef: React.MutableRefObject<number>;
   joystickRef: React.MutableRefObject<{ x: number; y: number; sprint: boolean }>;
-  clickWaypoints: THREE.Vector3[];
+  clickWaypoints: Vec3Tuple[];
   pendingInteractId: string | null;
   onShiftWaypoint: () => void;
   onClearWaypoints: () => void;
@@ -32,7 +32,7 @@ const GATE_WALL_NORTH_Z = 17.85;
 const GATE_WALL_SOUTH_Z = 19.35;
 const GATE_OPENING_HALF_X = 3.25;
 
-function applyWalkBounds(prev: THREE.Vector3, next: THREE.Vector3): THREE.Vector3 {
+function applyWalkBounds(prev: Vec3Tuple, next: Vec3Tuple): Vec3Tuple {
   // Always keep within overall world north/south bounds
   next.z = clamp(next.z, -29.2, 24.4);
 
@@ -229,12 +229,20 @@ export function ParkPlayerController({
       const speed = maxSpeed * Math.min(1, moveMag);
       playerSpeedRef.current = speed;
 
-      const prevPos = playerPosRef.current.clone();
-      const nextPos = prevPos.clone();
-      nextPos.x += (moveX / moveMag) * speed * dt;
-      nextPos.z += (moveZ / moveMag) * speed * dt;
+      const prevPos: Vec3Tuple = {
+        x: playerPosRef.current.x,
+        y: playerPosRef.current.y,
+        z: playerPosRef.current.z,
+      };
+      const nextPos: Vec3Tuple = {
+        x: prevPos.x + (moveX / moveMag) * speed * dt,
+        y: prevPos.y,
+        z: prevPos.z + (moveZ / moveMag) * speed * dt,
+      };
       applyWalkBounds(prevPos, nextPos);
-      playerPosRef.current.copy(nextPos);
+      playerPosRef.current.x = nextPos.x;
+      playerPosRef.current.y = nextPos.y;
+      playerPosRef.current.z = nextPos.z;
 
       const targetAngle = Math.atan2(moveX, moveZ);
       let diff = targetAngle - playerRotYRef.current;

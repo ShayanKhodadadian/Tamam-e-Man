@@ -1,11 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
-import * as THREE from 'three';
 import { Toaster, toast } from 'sonner';
 import { ACT1_BEATS, CHAPTERS, STORY_HEADER } from '@/data/storyContent';
-import type { Act2Phase, ChapterId, InteractableTarget, MusicChoiceId, ShopId } from '@/types/game';
+import type {
+  Act2Phase,
+  ChapterId,
+  InteractableTarget,
+  MusicChoiceId,
+  ShopId,
+  Vec3Tuple,
+} from '@/types/game';
 import { audioEngine } from '@/lib/audioEngine';
-import { WorldCanvas } from '@/components/scene/WorldCanvas';
 import { TopHUD } from '@/components/ui/TopHUD';
 import { ChapterMenuDialog } from '@/components/ui/ChapterMenuDialog';
 import { TypewriterOpening } from '@/components/ui/TypewriterOpening';
@@ -13,6 +18,10 @@ import { Act2GameHUD } from '@/components/ui/Act2GameHUD';
 import { StoryActReader } from '@/components/ui/StoryActReader';
 import { MusicChoiceShowcase } from '@/components/ui/MusicChoiceShowcase';
 import { FreeRoamHUD } from '@/components/ui/FreeRoamHUD';
+
+// Lazy-load the entire Three.js / React Three Fiber 3D world asynchronously so the opening
+// title paints instantly (~80 KB gzipped initial load) without waiting for WebGL chunks!
+const WorldCanvas = lazy(() => import('@/components/scene/WorldCanvas'));
 
 const SHOP_MESSAGES: Record<ShopId, string> = {
   flower_shop: 'گل‌فروشی بهار بسته بود... هیچ شاخه گلی پشت ویترین نبود.',
@@ -31,25 +40,34 @@ const MUSIC_TRACKS: Record<MusicChoiceId, { src: string; title: string }> = {
   },
 };
 
-function buildRouteThroughGate(from: THREE.Vector3, to: THREE.Vector3): THREE.Vector3[] {
+function buildRouteThroughGate(from: Vec3Tuple, to: Vec3Tuple): Vec3Tuple[] {
   const fromInPark = from.z < 18.2;
   const fromInStreet = from.z > 19.0;
   const toInPark = to.z < 18.2;
   const toInStreet = to.z > 19.0;
 
   if (fromInPark && toInStreet) {
-    return [new THREE.Vector3(0, 0, 17.2), new THREE.Vector3(0, 0, 20.5), to.clone()];
+    return [
+      { x: 0, y: 0, z: 17.2 },
+      { x: 0, y: 0, z: 20.5 },
+      { ...to },
+    ];
   }
   if (fromInStreet && toInPark) {
-    return [new THREE.Vector3(0, 0, 20.5), new THREE.Vector3(0, 0, 17.0), to.clone()];
+    return [
+      { x: 0, y: 0, z: 20.5 },
+      { x: 0, y: 0, z: 17.0 },
+      { ...to },
+    ];
   }
-  return [to.clone()];
+  return [{ ...to }];
 }
 
 export function App() {
   const [chapter, setChapter] = useState<ChapterId>('intro');
   const [act1BeatIndex, setAct1BeatIndex] = useState(0);
   const [sparkBurstCount, setSparkBurstCount] = useState(0);
+  const [mount3D, setMount3D] = useState(false);
 
   // Act II Interactive 3D Game State
   const [act2Phase, setAct2Phase] = useState<Act2Phase>('arrive_park');
@@ -58,7 +76,7 @@ export function App() {
   const [prayerProgress, setPrayerProgress] = useState(0);
   const [distanceToMelissa, setDistanceToMelissa] = useState(30);
   const [nearestInteractable, setNearestInteractable] = useState<InteractableTarget | null>(null);
-  const [clickWaypoints, setClickWaypoints] = useState<THREE.Vector3[]>([]);
+  const [clickWaypoints, setClickWaypoints] = useState<Vec3Tuple[]>([]);
   const [pendingInteractId, setPendingInteractId] = useState<string | null>(null);
 
   // Post-Story Dual-Music Choice & MP3 Player State
@@ -76,13 +94,19 @@ export function App() {
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   });
 
-  // High-frequency 3D refs
-  const playerPosRef = useRef(new THREE.Vector3(0, 0, 10.5));
+  // High-frequency 3D refs (plain JS tuples — zero Three.js dependency in main bundle!)
+  const playerPosRef = useRef<Vec3Tuple>({ x: 0, y: 0, z: 10.5 });
   const playerRotYRef = useRef(Math.PI);
   const playerSpeedRef = useRef(0);
   const cameraYawRef = useRef(0);
   const joystickRef = useRef({ x: 0, y: 0, sprint: false });
   const transitionVeilRef = useRef<HTMLDivElement>(null);
+
+  // Defer mounting the 3D engine slightly past first paint so the Intro screen opens instantaneously
+  useEffect(() => {
+    const timer = window.setTimeout(() => setMount3D(true), 220);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     const meta = CHAPTERS.find((c) => c.id === chapter);
@@ -202,7 +226,7 @@ export function App() {
   }, []);
 
   const resetAct2 = useCallback(() => {
-    playerPosRef.current.set(0, 0, 10.5);
+    playerPosRef.current = { x: 0, y: 0, z: 10.5 };
     playerRotYRef.current = Math.PI;
     cameraYawRef.current = 0;
     playerSpeedRef.current = 0;
@@ -219,11 +243,11 @@ export function App() {
   const goToChapter = useCallback(
     (next: ChapterId) => {
       audioEngine.unlock();
+      setMount3D(true);
       animateChapterVeil();
       clearWaypoints();
       setNearestInteractable(null);
 
-      // Keep external MP3 playing seamlessly between music_choice and freeroam; pause on earlier story chapters
       if (next !== 'music_choice' && next !== 'freeroam') {
         stopExternalMusic();
       }
@@ -233,7 +257,7 @@ export function App() {
       } else if (next === 'act2') {
         resetAct2();
       } else if (next === 'freeroam') {
-        playerPosRef.current.set(0, 0, 6);
+        playerPosRef.current = { x: 0, y: 0, z: 6 };
         playerRotYRef.current = Math.PI;
         cameraYawRef.current = 0;
       }
@@ -242,7 +266,6 @@ export function App() {
     [animateChapterVeil, clearWaypoints, resetAct2, stopExternalMusic],
   );
 
-  // Build active Act II interactive world targets
   const interactables = useMemo<InteractableTarget[]>(() => {
     if (chapter !== 'act2') return [];
     return [
@@ -331,7 +354,7 @@ export function App() {
 
       if (target.kind === 'melissa' && act2Phase === 'run_to_melissa') {
         setPendingInteractId(null);
-        setClickWaypoints([new THREE.Vector3(0, 0, -28.2)]);
+        setClickWaypoints([{ x: 0, y: 0, z: -28.2 }]);
       }
     },
     [act2Phase, visitedShops],
@@ -350,10 +373,11 @@ export function App() {
         return;
       }
 
-      const route = buildRouteThroughGate(
-        playerPosRef.current,
-        new THREE.Vector3(...target.position),
-      );
+      const route = buildRouteThroughGate(playerPosRef.current, {
+        x: target.position[0],
+        y: target.position[1],
+        z: target.position[2],
+      });
       setClickWaypoints(route);
       setPendingInteractId(target.id);
     },
@@ -366,7 +390,7 @@ export function App() {
     handleSelectInteractable(activeTarget);
   }, [interactables, handleSelectInteractable]);
 
-  const handleGroundClick = useCallback((pt: THREE.Vector3) => {
+  const handleGroundClick = useCallback((pt: Vec3Tuple) => {
     audioEngine.unlock();
     setPendingInteractId(null);
     setClickWaypoints(buildRouteThroughGate(playerPosRef.current, pt));
@@ -408,7 +432,7 @@ export function App() {
   const handleLookDownCorridorForMelissa = useCallback(() => {
     audioEngine.stopPhoneRing();
     audioEngine.playMessageChime();
-    playerPosRef.current.set(0, 0, 1.5);
+    playerPosRef.current = { x: 0, y: 0, z: 1.5 };
     playerRotYRef.current = Math.PI;
     cameraYawRef.current = 0;
     setDistanceToMelissa(30);
@@ -426,43 +450,63 @@ export function App() {
 
   return (
     <div className="relative h-[100dvh] w-full overflow-hidden select-none">
+      {/* Instant Lightweight CSS Starry Spring Sky visible at 0ms while 3D streams in */}
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 z-0 bg-[radial-gradient(ellipse_at_top,#291642_0%,#120a21_52%,#080510_100%)]"
+      />
+
       {/* Global HTML5 Audio Element for Real Epilogue MP3 Tracks */}
       <audio
         ref={audioElRef}
         loop
-        preload="metadata"
+        preload="none"
         onTimeUpdate={(e) => setMusicTime(e.currentTarget.currentTime)}
         onLoadedMetadata={(e) => setMusicDuration(e.currentTarget.duration)}
         onPlay={() => setIsMusicPlaying(true)}
         onPause={() => setIsMusicPlaying(false)}
       />
 
-      {/* Persistent Living 3D World */}
-      <WorldCanvas
-        chapter={chapter}
-        act1Mood={act1Mood}
-        act2Phase={act2Phase}
-        selectedMusic={selectedMusic}
-        sparkBurstCount={sparkBurstCount}
-        visitedShops={visitedShops}
-        interactables={interactables}
-        playerPosRef={playerPosRef}
-        playerRotYRef={playerRotYRef}
-        playerSpeedRef={playerSpeedRef}
-        cameraYawRef={cameraYawRef}
-        joystickRef={joystickRef}
-        clickWaypoints={clickWaypoints}
-        pendingInteractId={pendingInteractId}
-        onGroundClick={handleGroundClick}
-        onShiftWaypoint={shiftWaypoint}
-        onClearWaypoints={clearWaypoints}
-        onSelectInteractable={handleSelectInteractable}
-        onNearestInteractableChange={setNearestInteractable}
-        onTriggerInteract={handleTriggerInteract}
-        onReachMelissa={handleReachMelissa}
-        onDistanceToMelissa={setDistanceToMelissa}
-        reducedMotion={reducedMotion}
-      />
+      {/* Async Lazy-Loaded 3D World */}
+      {mount3D && (
+        <Suspense
+          fallback={
+            chapter === 'act2' || chapter === 'freeroam' ? (
+              <div className="pointer-events-none fixed inset-0 z-10 flex items-center justify-center">
+                <div className="hud-pill rounded-full px-5 py-2.5 text-xs font-medium text-amber-100">
+                  در حال آماده‌سازی دنیای سه‌بعدی پارک...
+                </div>
+              </div>
+            ) : null
+          }
+        >
+          <WorldCanvas
+            chapter={chapter}
+            act1Mood={act1Mood}
+            act2Phase={act2Phase}
+            selectedMusic={selectedMusic}
+            sparkBurstCount={sparkBurstCount}
+            visitedShops={visitedShops}
+            interactables={interactables}
+            playerPosRef={playerPosRef}
+            playerRotYRef={playerRotYRef}
+            playerSpeedRef={playerSpeedRef}
+            cameraYawRef={cameraYawRef}
+            joystickRef={joystickRef}
+            clickWaypoints={clickWaypoints}
+            pendingInteractId={pendingInteractId}
+            onGroundClick={handleGroundClick}
+            onShiftWaypoint={shiftWaypoint}
+            onClearWaypoints={clearWaypoints}
+            onSelectInteractable={handleSelectInteractable}
+            onNearestInteractableChange={setNearestInteractable}
+            onTriggerInteract={handleTriggerInteract}
+            onReachMelissa={handleReachMelissa}
+            onDistanceToMelissa={setDistanceToMelissa}
+            reducedMotion={reducedMotion}
+          />
+        </Suspense>
+      )}
 
       {/* GSAP Smooth Chapter Cross-Fade Veil */}
       <div
